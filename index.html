@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UB Lipa Sports Inventory Tracker</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4.4.1/dist/email.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:linear-gradient(135deg,#5a0000,#800000 60%,#a01818);min-height:100vh;color:#222}
+.hero{text-align:center;color:#fff;padding:30px 14px 0}
+.logo{width:70px;height:70px;border-radius:50%;background:#d4af37;color:#800000;font:700 28px/70px sans-serif;margin:0 auto 10px}
+.hero h1{margin:4px 0;color:#fff}.hero h2{color:#d4af37;margin:0 0 6px}
+.card{background:#fff;border-radius:12px;padding:18px;box-shadow:0 4px 16px #0004;margin-bottom:14px}
+.auth{max-width:380px;margin:18px auto}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{flex:1}
+input,select,textarea,button{font:inherit;padding:9px;border:1px solid #ccc;border-radius:8px;width:100%;margin:4px 0}
+button{width:auto;background:#800000;color:#fff;border:0;cursor:pointer}
+button:hover{background:#a01818}
+button.gold,.tabs button.on{background:#d4af37;color:#800000;font-weight:600}
+button.sm{padding:5px 10px;font-size:13px;margin:2px}
+button.del{background:#888}
+.top{background:#800000;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;border-bottom:3px solid #d4af37}
+.top b{color:#d4af37}.top>span{margin-left:auto;font-size:14px;display:flex;align-items:center;gap:8px}
+.av{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#d4af37;color:#800000;display:inline-flex;align-items:center;justify-content:center;font-weight:700;vertical-align:middle}
+.av.lg{width:90px;height:90px;font-size:34px}
+.dash{display:flex;min-height:calc(100vh - 52px)}
+nav{width:190px;background:#fff;padding:10px 0;flex-shrink:0}
+nav a{display:block;padding:11px 18px;cursor:pointer;color:#800000}
+nav a.sub{padding-left:32px}
+nav a.on{background:#800000;color:#fff;border-left:4px solid #d4af37}
+main{flex:1;padding:16px;min-width:0}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:#800000;color:#fff;text-align:left}
+th,td{padding:8px;border-bottom:1px solid #eee;vertical-align:top}
+.b{padding:2px 8px;border-radius:10px;font-size:12px;background:#eee;white-space:nowrap}
+.b.red{background:#c62828;color:#fff}.b.grn{background:#2e7d32;color:#fff}.b.gold{background:#d4af37;color:#800000}
+img.th{width:56px;height:56px;object-fit:cover;border-radius:6px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{background:#fff;border-radius:12px;padding:16px;cursor:pointer;border-left:5px solid #d4af37;box-shadow:0 4px 16px #0003}
+.tile:hover{background:#fff8e1}.tile b{display:block;font-size:30px;color:#800000}.tile span{font-weight:600}.tile small{display:block;color:#777}
+.msg{border-bottom:1px solid #eee;padding:8px 0}.msg small{color:#777}
+@media(max-width:700px){.dash{flex-direction:column}nav{width:100%;display:flex;overflow-x:auto}nav a{white-space:nowrap}}
+/* front page */
+#front{min-height:100vh;background:linear-gradient(160deg,#800000 55%,#d4af37 55%,#fff);display:flex;flex-direction:column;align-items:center;padding:30px 15px}
+#front .hero{padding:0;margin-bottom:25px}
+#front .hero p{margin:0}
+#front .logo{width:90px;height:90px;background:#fff;border:5px solid #d4af37;font:700 34px/80px "Segoe UI",Arial,sans-serif;margin:0 auto 12px}
+#front .hero h1{font-size:2.2rem;color:#d4af37;margin:0}
+#front .hero h2{color:#fff;font-weight:400;letter-spacing:3px;margin:0}
+#front .auth{width:100%;max-width:380px;margin:0;padding:20px;border-radius:10px;border-top:5px solid #d4af37}
+#front .tabs{gap:0;margin-bottom:15px}
+#front .tabs button{background:#eee;color:#000;border-radius:0;margin:0;padding:10px;font-size:13px;font-weight:700}
+#front .tabs button.on{background:#800000;color:#fff}
+#front form{display:flex;flex-direction:column;gap:10px}
+#front input,#front select{margin:0;padding:10px;border-radius:5px}
+#front form button{width:100%;margin:0;border-radius:5px;font-size:13px;font-weight:700;padding:10px}
+@media(max-width:600px){#front .hero h1{font-size:1.6rem}#front input,#front select{font-size:16px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+/* ===== SETTINGS ===== */
+// Email notifications (EmailJS). Leave blank to run without email.
+const CFG = { publicKey: '', serviceId: '', templateId: '' };
+// Template variables: {{to_email}}, {{to_name}}, {{message}}
+const STUDENT_MAX_HOURS = 24;   // regular students: longest single use
+const STUDENT_MAX_ACTIVE = Infinity;   // regular students: no limit on active requests
+// Varsity students have no limit on duration or number of uses.
+
+/* ===== HELPERS ===== */
+const $ = s => document.querySelector(s);
+const DB = {
+  get: (k, d = []) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { alert('Storage is full. Remove some photos or history.') } }
+};
+const uid = () => Math.random().toString(36).slice(2, 10);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = d => new Date(d).toLocaleString();
+const mailOn = () => CFG.publicKey && window.emailjs;
+if (mailOn()) emailjs.init({ publicKey: CFG.publicKey });
+function mail(to, name, message) {
+  if (!mailOn()) return Promise.resolve();
+  return emailjs.send(CFG.serviceId, CFG.templateId, { to_email: to, to_name: name, message }).catch(e => console.warn(e));
+}
+const U = () => DB.get('users'), I = () => DB.get('items'), R = () => DB.get('reqs'), M = () => DB.get('msgs');
+const me = () => U().find(u => u.id === localStorage.getItem('me'));
+const uname = id => id === 'system' ? 'System' : (U().find(u => u.id === id) || { name: '(deleted user)' }).name;
+const av = (u, c = '') => u.photo ? `<img class="av ${c}" src="${u.photo}" alt="">` : `<span class="av ${c}">${esc((u.name || '?').charAt(0).toUpperCase())}</span>`;
+const iname = id => (I().find(i => i.id === id) || { name: '(removed item)' }).name;
+const avail = it => it.qty - R().filter(r => r.item === it.id && r.status === 'borrowed').reduce((a, r) => a + r.qty, 0);
+const od = r => r.status === 'borrowed' && new Date(r.end) < new Date();
+const tbl = (h, rows) => `<table><tr>${h.map(x => `<th>${x}</th>`).join('')}</tr>${rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${h.length}">Nothing here yet.</td></tr>`}</table>`;
+
+function photo(file) {
+  return new Promise(res => {
+    const img = new Image(), fr = new FileReader();
+    fr.onload = () => img.src = fr.result;
+    img.onload = () => {
+      const c = document.createElement('canvas'), r = Math.min(600 / img.width, 600 / img.height, 1);
+      c.width = img.width * r; c.height = img.height * r;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', 0.7));
+    };
+    fr.readAsDataURL(file);
+  });
+}
+// Saves an in-app message AND sends it to the user's email
+function notify(to, text) {
+  const m = M(); m.push({ id: uid(), from: 'system', to, text, at: Date.now() }); DB.set('msgs', m);
+  const u = U().find(x => x.id === to); if (u) mail(u.email, u.name, text);
+}
+function checkOverdue() {
+  const rs = R(); let ch = false;
+  rs.forEach(r => {
+    if (od(r) && !r.warned) {
+      r.warned = 1; ch = true;
+      notify(r.uid, `OVERDUE: "${iname(r.item)}" was due ${fmt(r.end)}. Please return it.`);
+      notify('admin', `OVERDUE: ${uname(r.uid)} has not returned "${iname(r.item)}" (due ${fmt(r.end)}).`);
+    }
+  });
+  if (ch) DB.set('reqs', rs);
+}
+
+/* ===== SEED ADMIN ===== */
+{ // make sure the admin account exists, even if old data from a previous version is in the browser
+  const us = U();
+  let ad = us.find(x => x.id === 'admin') || us.find(x => (x.email || '').toLowerCase() === 'admin@ub.edu.ph');
+  if (!ad) { ad = { name: 'Administrator', email: 'admin@ub.edu.ph' }; us.unshift(ad); }
+  ad.id = 'admin'; ad.role = 'admin'; ad.type = 'admin'; ad.email = ad.email || 'admin@ub.edu.ph';
+  if (!ad.pass) ad.pass = ad.password || 'admin123';
+  DB.set('users', us);
+}
+let panel = 'dashboard', pend = null, menuOpen = false;
+
+/* ===== LOGIN / REGISTER ===== */
+function authView(m) {
+  const L = m === 'login';
+  $('#app').innerHTML = `<div id="front"><div class="hero"><div class="logo">UB</div><h1>University of Batangas</h1><h2>Lipa City</h2><p>Sports Equipment Inventory &amp; Borrowing System</p></div>
+  <div class="card auth"><div class="tabs"><button class="${L ? 'on' : ''}" onclick="authView('login')">Login</button><button class="${L ? '' : 'on'}" onclick="authView('reg')">Register</button></div>
+  ${L ? `<form onsubmit="login(event)"><input name="email" type="email" placeholder="UB email" required><input name="pass" type="password" placeholder="Password" required><button>Login</button></form>`
+      : `<form onsubmit="reg(event)"><select name="utype" required><option value="">I am a...</option><option value="student">Student</option><option value="varsity">Varsity Student</option></select><input name="fname" placeholder="Full name" required><label>Profile photo (optional)<input name="img" type="file" accept="image/*"></label><input name="email" type="email" placeholder="Email" required><input name="pass" type="password" placeholder="Password (min. 6 characters)" required><button>Create Account</button></form>`}</div></div>`;
+}
+function login(e) {
+  e.preventDefault(); const f = e.target;
+  const u = U().find(x => x.email === f.email.value.trim().toLowerCase() && x.pass === f.pass.value);
+  if (!u) return alert('Wrong email or password.');
+  localStorage.setItem('me', u.id); panel = 'dashboard'; dash();
+}
+async function reg(e) {
+  e.preventDefault(); const f = e.target, email = f.email.value.trim().toLowerCase();
+  if (!f.utype.value) return alert('Select Student or Varsity Student first.');
+  if (!/^[^\s@]+@ub\.edu\.ph$/.test(email)) return alert('Use your @ub.edu.ph email.');
+  if (U().some(x => x.email === email)) return alert('This email is already registered.');
+  if (f.pass.value.length < 6) return alert('Password must be at least 6 characters.');
+  const u = { id: uid(), name: f.fname.value.trim(), email, pass: f.pass.value, role: 'user', type: f.utype.value, photo: '' };
+  const fl = f.img.files[0];
+  if (fl) { if (!fl.type.startsWith('image/')) return alert('Profile photo must be an image.'); u.photo = await photo(fl); }
+  if (!mailOn()) return finish(u);
+  const code = String(Math.floor(1e5 + Math.random() * 9e5)); pend = { u, code };
+  mail(email, u.name, 'Your UB Lipa Sports Inventory verification code: ' + code).then(() => {
+    $('.auth').innerHTML = `<p>We sent a 6-digit code to <b>${esc(email)}</b>.</p><form onsubmit="verify(event)"><input name="code" placeholder="Verification code" required><button>Verify and create account</button></form>`;
+  });
+}
+function verify(e) {
+  e.preventDefault();
+  if (!pend || e.target.code.value.trim() !== pend.code) return alert('Wrong code.');
+  finish(pend.u); pend = null;
+}
+function finish(u) {
+  const a = U(); a.push(u); DB.set('users', a);
+  notify('admin', `New ${u.type === 'varsity' ? 'varsity student' : 'student'} account: ${u.name} (${u.email}).`);
+  mail(u.email, u.name, 'Welcome to UB Lipa Sports Inventory. Your account is ready.');
+  alert('Account created. You can log in now.'); authView('login');
+}
+function logout() { localStorage.removeItem('me'); authView('login'); }
+
+/* ===== DASHBOARD ===== */
+function go(p) {
+  if (p === 'dashboard') menuOpen = panel === 'dashboard' ? !menuOpen : true; else menuOpen = true;
+  panel = p; dash();
+}
+function dash() {
+  const u = me(); if (!u) return authView('login');
+  checkOverdue();
+  const a = u.role === 'admin';
+  const nav = [['manage', 'Manage Items', a], ['requests', 'Requests', true], ['borrowed', 'Borrowed / Overdue', true], ['history', 'Borrow History', true], ['messages', 'Messages', true], ['users', 'Users', a], ['profile', 'Profile', true]].filter(n => n[2]);
+  $('#app').innerHTML = `<div class="top"><b>UB Lipa</b> Sports Inventory<span>${av(u)} ${esc(u.name)} (${u.type})</span><button class="gold sm" onclick="logout()">Logout</button></div>
+  <div class="dash"><nav><a class="${panel === 'dashboard' ? 'on' : ''}" onclick="go('dashboard')">Dashboard ${menuOpen ? '&#9662;' : '&#9656;'}</a>${menuOpen ? nav.map(n => `<a class="sub ${panel === n[0] ? 'on' : ''}" onclick="go('${n[0]}')">${n[1]}</a>`).join('') : ''}</nav><main>${P[panel]()}</main></div>`;
+}
+
+const P = {
+  dashboard() {
+    const u = me(), a = u.role === 'admin', rs = R().filter(r => a || r.uid === u.id), bor = rs.filter(r => r.status === 'borrowed');
+    const t = (p, n, l, sub) => `<div class="tile" onclick="go('${p}')"><b>${n}</b><span>${l}</span><small>${sub}</small></div>`;
+    const msgs = M().filter(m => a ? (m.to === 'admin' || m.from === 'admin') : (m.to === u.id || m.from === u.id)).length;
+    return `<div class="card"><h3>Welcome, ${esc(u.name)}</h3><p>Open any section below.</p></div><div class="tiles">
+    ${a ? t('manage', I().length, 'Manage Items', I().reduce((x, i) => x + i.qty, 0) + ' units in stock') : ''}
+    ${t('requests', rs.filter(r => r.status === 'pending').length, 'Requests', 'pending')}
+    ${t('borrowed', bor.length, 'Borrowed / Overdue', bor.filter(od).length + ' overdue')}
+    ${t('history', rs.filter(r => ['returned', 'rejected'].includes(r.status)).length, 'Borrow History', 'past records')}
+    ${t('messages', msgs, 'Messages', 'inbox and sent')}
+    ${a ? t('users', U().length - 1, 'Users', 'registered accounts') : ''}
+    ${t('profile', esc(u.name.charAt(0).toUpperCase()), 'Profile', esc(u.name) + ' (' + u.type + ')')}</div>`;
+  },
+  manage() {
+    return `<div class="card"><h3>Add Item</h3><form onsubmit="addItem(event)"><div class="row"><input name="nm" placeholder="Item name" required><input name="qty" type="number" min="1" value="1" required></div><label>Item photo (required)<input name="img" type="file" accept="image/*" capture="environment" required></label><button>Add Item</button></form></div>
+    <div class="card tw">${tbl(['Photo', 'Item', 'Total', 'Available', ''], I().map(i => [i.img ? `<img class="th" src="${i.img}">` : '', esc(i.name), i.qty, avail(i), `<button class="sm del" onclick="delItem('${i.id}')">Remove</button>`]))}</div>`;
+  },
+  requests() {
+    const u = me(), a = u.role === 'admin'; let h = '';
+    if (!a) {
+      const its = I().filter(i => avail(i) > 0);
+      const src = id => (its.find(i => i.id === id) || {}).img || '';
+      const first = its.length ? src(its[0].id) : '';
+      window.showPick = id => { const p = $('#pick'); p.src = src(id); p.hidden = !src(id); };
+      h += `<div class="card"><h3>New Request</h3><form onsubmit="submitReq(event)"><select name="item" required onchange="showPick(this.value)">${its.map(i => `<option value="${i.id}">${esc(i.name)} (${avail(i)} available)</option>`).join('')}</select><img id="pick" class="th" alt="Item photo" ${first ? `src="${first}"` : 'hidden'}><div class="row"><input name="qty" type="number" min="1" value="1" required><label>Start date and time<input name="start" type="datetime-local" required></label><label>End date and time<input name="end" type="datetime-local" required></label></div><button>Submit Request</button></form></div>`;
+    }
+    const rs = R().filter(r => r.status === 'pending' && (a || r.uid === u.id));
+    h += `<div class="card tw"><h3>${a ? 'Pending Requests' : 'My Pending Requests'}</h3>${tbl(['Requester', 'Item', 'Qty', 'Start', 'End', a ? 'Action' : 'Status'], rs.map(r => [
+      esc(uname(r.uid)) + ' <span class="b gold">' + ((U().find(x => x.id === r.uid) || { type: '' }).type) + '</span>', esc(iname(r.item)), r.qty, fmt(r.start), fmt(r.end),
+      a ? `<small>Actual photo of item (required)</small><input type="file" id="ph_${r.id}" accept="image/*" capture="environment"><br><button class="sm" onclick="lend('${r.id}')">Lend</button><button class="sm del" onclick="rej('${r.id}')">Reject</button>` : '<span class="b">Pending</span>'
+    ]))}</div>`;
+    return h;
+  },
+  borrowed() {
+    const u = me(), a = u.role === 'admin', rs = R().filter(r => r.status === 'borrowed' && (a || r.uid === u.id));
+    return `<div class="card tw"><h3>Borrowed / Overdue</h3>${tbl(['Photo', 'Borrower', 'Item', 'Qty', 'Due', 'Status', a ? 'Action' : ''], rs.map(r => [
+      `<img class="th" src="${r.photo}">`, esc(uname(r.uid)), esc(iname(r.item)), r.qty, fmt(r.end),
+      od(r) ? '<span class="b red">OVERDUE</span>' : '<span class="b grn">On time</span>',
+      a ? `<select id="rc_${r.id}"><option>Yes</option><option>No</option></select><small>Returned in good condition?</small><br><button class="sm" onclick="ret('${r.id}')">Mark Returned</button><button class="sm gold" onclick="remind('${r.id}')">Remind</button>` : ''
+    ]))}</div>`;
+  },
+  history() {
+    const u = me(), a = u.role === 'admin', rs = R().filter(r => ['returned', 'rejected'].includes(r.status) && (a || r.uid === u.id)).reverse();
+    return `<div class="card tw"><h3>Borrow History</h3>${a && rs.length ? '<button class="sm del" onclick="clearHist()">Delete all history</button>' : ''}${tbl(['Photo', 'Borrower', 'Item', 'Qty', 'Use period', 'Status', 'Returned in good condition', a ? '' : ''], rs.map(r => [
+      r.photo ? `<img class="th" src="${r.photo}">` : '', esc(uname(r.uid)), esc(iname(r.item)), r.qty, fmt(r.start) + ' to ' + fmt(r.end), r.status, r.retGood || '-',
+      a ? `<button class="sm del" onclick="delHist('${r.id}')">Delete</button>` : ''
+    ]))}</div>`;
+  },
+  messages() {
+    const u = me(), a = u.role === 'admin';
+    const ms = M().filter(m => a ? (m.to === 'admin' || m.from === 'admin') : (m.to === u.id || m.from === u.id)).reverse();
+    return `<div class="card"><h3>${a ? 'Message a User' : 'Message the Admin'}</h3><form onsubmit="send(event)">${a ? `<select name="to" required><option value="">Select user</option>${U().filter(x => x.role !== 'admin').map(x => `<option value="${x.id}">${esc(x.name)} (${esc(x.email)})</option>`).join('')}</select>` : ''}<textarea name="text" rows="3" placeholder="Write a message" required></textarea><button>Send</button></form></div>
+    <div class="card"><h3>Inbox and Sent</h3>${a && ms.length ? '<button class="sm del" onclick="clearMsgs()">Delete all messages</button>' : ''}${ms.length ? ms.map(m => `<div class="msg"><small>${esc(uname(m.from))} to ${esc(uname(m.to))} - ${fmt(m.at)}</small><br>${esc(m.text)}${a ? ` <button class="sm del" onclick="delMsg('${m.id}')">Delete</button>` : ''}</div>`).join('') : 'No messages yet.'}</div>`;
+  },
+  users() {
+    return `<div class="card tw">${tbl(['Name', 'Email', 'Type', ''], U().map(x => [av(x) + ' ' + esc(x.name), esc(x.email), x.type, x.role === 'admin' ? '' : `<button class="sm del" onclick="delUser('${x.id}')">Delete</button>`]))}</div>`;
+  },
+  profile() {
+    const u = me();
+    return `<div class="card"><h3>My Profile</h3><p>${av(u, 'lg')}</p><p>Account type: <b>${u.type}</b></p><form onsubmit="saveProf(event)"><label>Profile photo<input name="img" type="file" accept="image/*"></label>${u.photo ? '<label><input type="checkbox" name="rmimg" style="width:auto"> Remove current photo</label>' : ''}<input name="fname" value="${esc(u.name)}" placeholder="Full name" required><input name="email" type="email" value="${esc(u.email)}" required><input name="pass" type="password" placeholder="New password (leave blank to keep)"><button>Save Profile</button></form></div>`;
+  }
+};
+
+/* ===== ACTIONS ===== */
+async function addItem(e) {
+  e.preventDefault(); const f = e.target, fl = f.img.files[0];
+  if (!fl || !fl.type.startsWith('image/')) return alert('An item photo is required before adding the item.');
+  const a = I(); a.push({ id: uid(), name: f.nm.value.trim(), qty: +f.qty.value, img: await photo(fl) });
+  DB.set('items', a); dash();
+}
+function delItem(id) { if (confirm('Remove this item?')) { DB.set('items', I().filter(i => i.id !== id)); dash(); } }
+function submitReq(e) {
+  e.preventDefault(); const u = me(), f = e.target, it = I().find(i => i.id === f.item.value);
+  if (!it) return alert('Choose an item.');
+  const q = +f.qty.value, s = new Date(f.start.value), en = new Date(f.end.value);
+  if (isNaN(s) || isNaN(en) || en <= s || en < new Date()) return alert('Choose a valid start and end date and time.');
+  if (q < 1 || q > avail(it)) return alert('That quantity is not available.');
+  if (u.type === 'student') {
+    if ((en - s) > STUDENT_MAX_HOURS * 36e5) return alert(`Students can use an item for up to ${STUDENT_MAX_HOURS} hours. Varsity students have no limit.`);
+    if (R().filter(r => r.uid === u.id && ['pending', 'borrowed'].includes(r.status)).length >= STUDENT_MAX_ACTIVE) return alert('Students can have one active request at a time.');
+  }
+  const a = R(); a.push({ id: uid(), uid: u.id, item: it.id, qty: q, start: s.toISOString(), end: en.toISOString(), status: 'pending' }); DB.set('reqs', a);
+  notify('admin', `New request from ${u.name}: ${q} x "${it.name}", ${fmt(s)} to ${fmt(en)}.`);
+  dash();
+}
+async function lend(id) {
+  const fl = $('#ph_' + id).files[0];
+  if (!fl || !fl.type.startsWith('image/')) return alert('An actual photo of the item is required before lending.');
+  const a = R(), r = a.find(x => x.id === id), it = I().find(i => i.id === r.item);
+  if (!it || r.qty > avail(it)) return alert('Not enough stock.');
+  r.photo = await photo(fl); r.status = 'borrowed'; DB.set('reqs', a);
+  notify(r.uid, `Approved: ${r.qty} x "${it.name}". Use it from ${fmt(r.start)} to ${fmt(r.end)}.`);
+  dash();
+}
+function rej(id) {
+  const a = R(), r = a.find(x => x.id === id); r.status = 'rejected'; DB.set('reqs', a);
+  notify(r.uid, `Your request for "${iname(r.item)}" was rejected.`); dash();
+}
+function ret(id) {
+  const a = R(), r = a.find(x => x.id === id); r.status = 'returned'; r.retGood = $('#rc_' + id).value; DB.set('reqs', a);
+  notify(r.uid, `"${iname(r.item)}" was marked as returned. Thank you.`); dash();
+}
+function remind(id) {
+  const r = R().find(x => x.id === id);
+  notify(r.uid, `Reminder: please return "${iname(r.item)}" (due ${fmt(r.end)}).`); alert('Reminder sent.');
+}
+function send(e) {
+  e.preventDefault(); const u = me(), f = e.target, to = u.role === 'admin' ? f.to.value : 'admin';
+  const a = M(); a.push({ id: uid(), from: u.id, to, text: f.text.value.trim(), at: Date.now() }); DB.set('msgs', a);
+  const t = U().find(x => x.id === to); if (t) mail(t.email, t.name, `Message from ${u.name}: ${f.text.value.trim()}`);
+  dash();
+}
+function delMsg(id) { DB.set('msgs', M().filter(m => m.id !== id)); dash(); }
+function clearMsgs() { if (confirm('Delete all messages?')) { DB.set('msgs', []); dash(); } }
+function delHist(id) { DB.set('reqs', R().filter(r => r.id !== id)); dash(); }
+function clearHist() { if (confirm('Delete all history?')) { DB.set('reqs', R().filter(r => !['returned', 'rejected'].includes(r.status))); dash(); } }
+function delUser(id) { if (confirm('Delete this user?')) { DB.set('users', U().filter(x => x.id !== id)); dash(); } }
+async function saveProf(e) {
+  e.preventDefault(); const a = U(), u = a.find(x => x.id === me().id), f = e.target, email = f.email.value.trim().toLowerCase();
+  if (!/^[^\s@]+@ub\.edu\.ph$/.test(email)) return alert('Use your @ub.edu.ph email.');
+  if (a.some(x => x.id !== u.id && x.email === email)) return alert('This email is already used.');
+  if (f.pass.value && f.pass.value.length < 6) return alert('Password must be at least 6 characters.');
+  const fl = f.img.files[0];
+  if (fl && !fl.type.startsWith('image/')) return alert('Choose an image file.');
+  u.name = f.fname.value.trim(); u.email = email; if (f.pass.value) u.pass = f.pass.value;
+  if (fl) u.photo = await photo(fl); else if (f.rmimg && f.rmimg.checked) u.photo = '';
+  DB.set('users', a); alert('Profile saved.'); dash();
+}
+
+me() ? dash() : authView('login');
+</script>
+</body>
+</html>
